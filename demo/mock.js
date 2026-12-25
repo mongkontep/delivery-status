@@ -1,37 +1,38 @@
 // Made-up tracking answers for the demo page (the demo has no server and no API keys).
 // The same number always gives the same story, so the page looks stable between visits.
 import { detectCarrier, trackingUrl } from "../src/core.js";
+import { tr } from "./i18n.jsx";
 
 const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-const PLACES = ["หลักสี่ กรุงเทพมหานคร", "ศูนย์คัดแยกบางนา", "ศูนย์กระจายสินค้า วังน้อย", "ศูนย์คัดแยกนครสวรรค์", "สาขาเมืองเชียงใหม่"];
+const PLACES = [tr("หลักสี่ กรุงเทพมหานคร", "Lak Si, Bangkok"), tr("ศูนย์คัดแยกบางนา", "Bang Na sorting centre"), tr("ศูนย์กระจายสินค้า วังน้อย", "Wang Noi distribution centre"), tr("ศูนย์คัดแยกนครสวรรค์", "Nakhon Sawan sorting centre"), tr("สาขาเมืองเชียงใหม่", "Mueang Chiang Mai branch")];
 
 const STORIES = [
-  // [status, Thai text, place index] from first to last
+  // [status, text, place index] from first to last
   [
-    ["info_received", "ผู้ส่งแจ้งข้อมูลพัสดุแล้ว", null],
-    ["accepted", "รับพัสดุเข้าระบบ", 0],
-    ["in_transit", "พัสดุออกจากศูนย์คัดแยก", 1],
-    ["in_transit", "พัสดุถึงศูนย์กระจายสินค้า", 2],
-    ["in_transit", "พัสดุถึงศูนย์คัดแยกปลายทาง", 3],
-    ["out_for_delivery", "อยู่ระหว่างการนำจ่าย", 4],
-    ["delivered", "นำจ่ายสำเร็จ ผู้รับได้รับเรียบร้อย", 4],
+    ["info_received", tr("ผู้ส่งแจ้งข้อมูลพัสดุแล้ว", "Shipment information received from the sender"), null],
+    ["accepted", tr("รับพัสดุเข้าระบบ", "Parcel accepted"), 0],
+    ["in_transit", tr("พัสดุออกจากศูนย์คัดแยก", "Left the sorting centre"), 1],
+    ["in_transit", tr("พัสดุถึงศูนย์กระจายสินค้า", "Arrived at the distribution centre"), 2],
+    ["in_transit", tr("พัสดุถึงศูนย์คัดแยกปลายทาง", "Arrived at the destination sorting centre"), 3],
+    ["out_for_delivery", tr("อยู่ระหว่างการนำจ่าย", "Out for delivery"), 4],
+    ["delivered", tr("นำจ่ายสำเร็จ ผู้รับได้รับเรียบร้อย", "Delivered to the recipient"), 4],
   ],
   [
-    ["accepted", "รับฝาก", 0],
-    ["in_transit", "อยู่ระหว่างการขนส่ง", 1],
-    ["in_transit", "รับเข้า ณ ศูนย์คัดแยก", 2],
+    ["accepted", tr("รับฝาก", "Accepted at the counter"), 0],
+    ["in_transit", tr("อยู่ระหว่างการขนส่ง", "In transit"), 1],
+    ["in_transit", tr("รับเข้า ณ ศูนย์คัดแยก", "Received at the sorting centre"), 2],
   ],
   [
-    ["accepted", "รับพัสดุเข้าระบบ", 0],
-    ["in_transit", "พัสดุถึงศูนย์คัดแยกปลายทาง", 3],
-    ["out_for_delivery", "อยู่ระหว่างการนำจ่าย", 4],
+    ["accepted", tr("รับพัสดุเข้าระบบ", "Parcel accepted"), 0],
+    ["in_transit", tr("พัสดุถึงศูนย์คัดแยกปลายทาง", "Arrived at the destination sorting centre"), 3],
+    ["out_for_delivery", tr("อยู่ระหว่างการนำจ่าย", "Out for delivery"), 4],
   ],
   [
-    ["accepted", "รับฝาก", 0],
-    ["in_transit", "อยู่ระหว่างการขนส่ง", 2],
-    ["out_for_delivery", "อยู่ระหว่างการนำจ่าย", 4],
-    ["failed_attempt", "นำจ่ายไม่สำเร็จ ติดต่อผู้รับไม่ได้ จะนำจ่ายใหม่วันถัดไป", 4],
+    ["accepted", tr("รับฝาก", "Accepted at the counter"), 0],
+    ["in_transit", tr("อยู่ระหว่างการขนส่ง", "In transit"), 2],
+    ["out_for_delivery", tr("อยู่ระหว่างการนำจ่าย", "Out for delivery"), 4],
+    ["failed_attempt", tr("นำจ่ายไม่สำเร็จ ติดต่อผู้รับไม่ได้ จะนำจ่ายใหม่วันถัดไป", "Delivery failed: could not reach the recipient. Will try again the next day"), 4],
   ],
 ];
 

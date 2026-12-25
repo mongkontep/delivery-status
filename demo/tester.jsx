@@ -8,21 +8,25 @@ import { DeliveryStatus } from "../src/index.js";
 import { createTracker } from "../src/server.js";
 import { ENV_PROVIDERS } from "../src/providers/env.js";
 import { getCarrier } from "../src/core.js";
+import { tr } from "./i18n.jsx";
 
 const BASE = import.meta.env.BASE_URL;
 
 /** APIs whose CORS headers let a web page call them (checked with a preflight, October 2026). */
 const BROWSER_OK = new Set(["thailandPost", "lazada", "trackingMore", "track123", "ship24"]);
 
+/** Provider name for the menu; the English page drops the Thai part of "Thailand Post (ไปรษณีย์ไทย)". */
+const titleOf = (p) => tr(p.title, p.title.replace(/\s*\([^)]*[ก-๙][^)]*\)/, ""));
+
 const MARKETPLACES = new Set(["shopee", "lazada", "tiktokShop"]);
 
-const KIND_LABEL = { carrier: "API ของขนส่ง", marketplace: "Marketplace", post: "ไปรษณีย์", aggregator: "Aggregator" };
+const KIND_LABEL = { carrier: tr("API ของขนส่ง", "Carrier API"), marketplace: "Marketplace", post: tr("ไปรษณีย์", "Post"), aggregator: "Aggregator" };
 
 const ERROR_HINTS = {
-  not_found: "ไม่พบเลขนี้ (เลขผิด ยังไม่เข้าระบบ หรือไม่ใช่พัสดุของบัญชีนี้)",
-  unsupported: "provider นี้ไม่รองรับขนส่งของเลขนี้ ลองเลือกขนส่งที่ป้าย",
-  invalid: "รูปแบบเลขไม่ถูกต้อง",
-  provider_error: "เรียก API ไม่สำเร็จ ดูรายละเอียดด้านล่าง",
+  not_found: tr("ไม่พบเลขนี้ (เลขผิด ยังไม่เข้าระบบ หรือไม่ใช่พัสดุของบัญชีนี้)", "number not found (wrong number, not in the system yet, or not a parcel of this account)"),
+  unsupported: tr("provider นี้ไม่รองรับขนส่งของเลขนี้ ลองเลือกขนส่งที่ป้าย", "this provider does not support this number's carrier. Try picking the carrier on the chip"),
+  invalid: tr("รูปแบบเลขไม่ถูกต้อง", "the number format is not valid"),
+  provider_error: tr("เรียก API ไม่สำเร็จ ดูรายละเอียดด้านล่าง", "the API call failed. See the details below"),
 };
 
 /** The carrier's own API, if the package has one. */
@@ -48,15 +52,22 @@ const providersFor = (carrierId) => {
 const UnsupportedHint = ({ shipment, provider, onPick }) => {
   const carrier = getCarrier(shipment.carrier);
   const short = provider.title.replace(/\s*\(.*\)$/, "");
-  if (!carrier) return <span className="tester-detail">ไม่รู้ว่าเลขนี้เป็นขนส่งไหน เลือกขนส่งที่ป้ายของเลข แล้วกดตรวจอีกครั้ง</span>;
+  if (!carrier) return <span className="tester-detail">{tr("ไม่รู้ว่าเลขนี้เป็นขนส่งไหน เลือกขนส่งที่ป้ายของเลข แล้วกดตรวจอีกครั้ง", "We cannot tell which carrier this number belongs to. Pick the carrier on the number's chip and track again.")}</span>;
   const others = providersFor(carrier.id).filter((p) => p.name !== provider.name);
   return (
     <span className="tester-detail">
-      เลขนี้เป็นของ {carrier.th} ซึ่ง {short} ไม่รองรับ (ไม่เสียโควตา เพราะไม่ได้ส่งไป)
+      {tr(
+        <>
+          เลขนี้เป็นของ {carrier.th} ซึ่ง {short} ไม่รองรับ (ไม่เสียโควตา เพราะไม่ได้ส่งไป)
+        </>,
+        <>
+          This number belongs to {carrier.en}, which {short} does not support. (No quota used, because it was not sent.)
+        </>,
+      )}
       {others.length > 0 && (
         <>
           {" "}
-          ลองเลือก provider:{" "}
+          {tr("ลองเลือก provider:", "Try another provider:")}{" "}
           {others.map((p, i) => (
             <React.Fragment key={p.name}>
               {i > 0 && ", "}
@@ -77,7 +88,7 @@ const Raw = ({ result, provider, onPick }) => {
   if (result.error) {
     return (
       <div className="tester-raw tester-raw--bad">
-        <b>เรียกไม่สำเร็จ</b>
+        <b>{tr("เรียกไม่สำเร็จ", "The call failed")}</b>
         <pre className="json">{result.error}</pre>
       </div>
     );
@@ -91,17 +102,17 @@ const Raw = ({ result, provider, onPick }) => {
             <dd>
               {s.error ? (
                 <span className="hint bad">
-                  {s.error}: {s.error === "unsupported" ? "provider นี้ไม่รองรับขนส่งของเลขนี้" : ERROR_HINTS[s.error]}
+                  {s.error}: {s.error === "unsupported" ? tr("provider นี้ไม่รองรับขนส่งของเลขนี้", "this provider does not support this number's carrier") : ERROR_HINTS[s.error]}
                   {s.error === "unsupported" && <UnsupportedHint shipment={s} provider={provider} onPick={onPick} />}
-                  {/rejected the token/.test(s.detail ?? "") && <span className="tester-detail">token ไม่ถูกต้องหรือถูกยกเลิก ตรวจว่าคัดลอกมาครบ</span>}
+                  {/rejected the token/.test(s.detail ?? "") && <span className="tester-detail">{tr("token ไม่ถูกต้องหรือถูกยกเลิก ตรวจว่าคัดลอกมาครบ", "The token is wrong or has been revoked. Check that you copied all of it.")}</span>}
                   {/Failed to fetch|NetworkError|Load failed/i.test(s.detail ?? "") && (
-                    <span className="tester-detail">เบราว์เซอร์ส่งไม่ถึง API (ถูกบล็อกหรือเน็ตมีปัญหา) ลองผ่าน server ในเครื่อง</span>
+                    <span className="tester-detail">{tr("เบราว์เซอร์ส่งไม่ถึง API (ถูกบล็อกหรือเน็ตมีปัญหา) ลองผ่าน server ในเครื่อง", "The browser could not reach the API (blocked, or a network problem). Try the local server.")}</span>
                   )}
                   {s.detail && <code className="tester-detail">{s.detail}</code>}
                 </span>
               ) : (
                 <span className="hint ok">
-                  ✓ {s.status}, {s.events.length} เหตุการณ์ ({s.carrier})
+                  ✓ {s.status}, {s.events.length} {tr("เหตุการณ์", s.events.length === 1 ? "event" : "events")} ({s.carrier})
                 </span>
               )}
             </dd>
@@ -109,7 +120,7 @@ const Raw = ({ result, provider, onPick }) => {
         ))}
       </dl>
       <details>
-        <summary>ข้อมูลทั้งหมดที่ได้ (JSON)</summary>
+        <summary>{tr("ข้อมูลทั้งหมดที่ได้ (JSON)", "Everything returned (JSON)")}</summary>
         <pre className="json">{JSON.stringify(result.shipments, null, 2)}</pre>
       </details>
     </div>
@@ -119,8 +130,10 @@ const Raw = ({ result, provider, onPick }) => {
 const LocalSteps = ({ onRetry }) => (
   <div className="tester-blocked">
     <p className="note">
-      API นี้ไม่ยอมให้หน้าเว็บเรียกตรง (CORS) จึงต้องทดสอบผ่าน server เปิดในเครื่องตัวเองได้ใน 3 คำสั่ง แล้วกลับมาพิมพ์ key ในหน้านี้ได้เลย key จะส่งไปแค่ server
-      ในเครื่องคุณ
+      {tr(
+        "API นี้ไม่ยอมให้หน้าเว็บเรียกตรง (CORS) จึงต้องทดสอบผ่าน server เปิดในเครื่องตัวเองได้ใน 3 คำสั่ง แล้วกลับมาพิมพ์ key ในหน้านี้ได้เลย key จะส่งไปแค่ server ในเครื่องคุณ",
+        "This API does not allow calls from web pages (CORS), so it has to be tested through a server. Start one on your own machine with 3 commands, then type your keys on this page. They are sent only to the server on your machine.",
+      )}
     </p>
     <ol className="tester-steps">
       <li>
@@ -130,11 +143,11 @@ const LocalSteps = ({ onRetry }) => (
         <code>cd delivery-status && npm install</code>
       </li>
       <li>
-        <code>npm run playground</code> หน้านี้จะเปิดขึ้นในเครื่อง (localhost) แล้วฟอร์มนี้ใช้ได้ทุก provider
+        <code>npm run playground</code> {tr("หน้านี้จะเปิดขึ้นในเครื่อง (localhost) แล้วฟอร์มนี้ใช้ได้ทุก provider", "opens this page on your machine (localhost), where this form works with every provider")}
       </li>
     </ol>
     <button type="button" className="try" onClick={onRetry}>
-      เปิด server แล้ว ลองหาอีกครั้ง
+      {tr("เปิด server แล้ว ลองหาอีกครั้ง", "The server is running, check again")}
     </button>
   </div>
 );
@@ -226,8 +239,8 @@ export const Tester = () => {
   return (
     <section className="example" id="tester">
       <div className="example-head">
-        <h2>ลองกับ API จริง</h2>
-        <p>เลือก provider แล้วพิมพ์ key ลงช่องด้านล่าง กรอกเลขพัสดุจริงแล้วกดตรวจสอบ ใต้ช่องกรอกจะบอกผลของแต่ละเลขว่าเจอหรือติดตรงไหน</p>
+        <h2>{tr("ลองกับ API จริง", "Try it with a real API")}</h2>
+        <p>{tr("เลือก provider แล้วพิมพ์ key ลงช่องด้านล่าง กรอกเลขพัสดุจริงแล้วกดตรวจสอบ ใต้ช่องกรอกจะบอกผลของแต่ละเลขว่าเจอหรือติดตรงไหน", "Choose a provider and type its keys below, then enter real tracking numbers and press Track. Under the field you will see, for each number, whether it was found or what went wrong.")}</p>
       </div>
 
       <div className="tester-body">
@@ -245,8 +258,8 @@ export const Tester = () => {
               <optgroup key={kind} label={label}>
                 {ENV_PROVIDERS.filter((p) => p.kind === kind).map((p) => (
                   <option key={p.name} value={p.name}>
-                    {p.title}
-                    {BROWSER_OK.has(p.name) ? "" : " · ต้องใช้ server ในเครื่อง"}
+                    {titleOf(p)}
+                    {BROWSER_OK.has(p.name) ? "" : tr(" · ต้องใช้ server ในเครื่อง", " · needs the local server")}
                   </option>
                 ))}
               </optgroup>
@@ -255,9 +268,9 @@ export const Tester = () => {
         </label>
 
         <p className={`tester-route tester-route--${route}`}>
-          {route === "browser" && "ส่งตรงจากเบราว์เซอร์ไปที่ API ของเจ้านี้ ไม่ผ่าน server ของเรา"}
-          {route === "local" && "ส่งผ่าน server ในเครื่องคุณ (npm run playground) key ไปแค่ localhost"}
-          {route === "blocked" && "เจ้านี้ทดสอบจากหน้าเว็บตรง ๆ ไม่ได้ ต้องใช้ server ในเครื่อง"}
+          {route === "browser" && tr("ส่งตรงจากเบราว์เซอร์ไปที่ API ของเจ้านี้ ไม่ผ่าน server ของเรา", "Sent straight from your browser to this provider's API, not through our server")}
+          {route === "local" && tr("ส่งผ่าน server ในเครื่องคุณ (npm run playground) key ไปแค่ localhost", "Sent through the server on your machine (npm run playground). The keys go only to localhost")}
+          {route === "blocked" && tr("เจ้านี้ทดสอบจากหน้าเว็บตรง ๆ ไม่ได้ ต้องใช้ server ในเครื่อง", "This provider cannot be tested directly from a web page. It needs the local server")}
         </p>
 
         {route === "blocked" ? (
@@ -269,7 +282,7 @@ export const Tester = () => {
                 <label key={v.key} className="field">
                   <span>
                     {v.key}
-                    {!v.required && <span className="tester-optional"> (ไม่บังคับ)</span>}
+                    {!v.required && <span className="tester-optional">{tr(" (ไม่บังคับ)", " (optional)")}</span>}
                   </span>
                   <input
                     className="text-input tester-key"
@@ -284,7 +297,7 @@ export const Tester = () => {
               ))}
               {isMarketplace && (
                 <label className="field">
-                  access token ของร้าน
+                  {tr("access token ของร้าน", "Shop access token")}
                   <input
                     className="text-input tester-key"
                     type={show ? "text" : "password"}
@@ -298,33 +311,33 @@ export const Tester = () => {
             </div>
             {isMarketplace && (
               <label className="field fill">
-                เลขพัสดุ → เลขคำสั่งซื้อ (marketplace ค้นจากเลขคำสั่งซื้อ บรรทัดละคู่)
+                {tr("เลขพัสดุ → เลขคำสั่งซื้อ (marketplace ค้นจากเลขคำสั่งซื้อ บรรทัดละคู่)", "Tracking number → order number (marketplaces look up by order number; one pair per line)")}
                 <textarea className="text-input payload-input" rows={2} placeholder="TH012345678912A 241002ABCDEF" value={orders} onChange={(e) => setOrders(e.target.value)} />
               </label>
             )}
             <div className="tester-row">
               <button type="button" className="try" onClick={() => setShow(!show)}>
-                {show ? "ซ่อน key" : "แสดง key"}
+                {show ? tr("ซ่อน key", "Hide keys") : tr("แสดง key", "Show keys")}
               </button>
-              {fromEnvFile && <span className="hint ok">ไม่ได้พิมพ์ key: ใช้ค่าจาก .env.local</span>}
+              {fromEnvFile && <span className="hint ok">{tr("ไม่ได้พิมพ์ key: ใช้ค่าจาก .env.local", "No keys typed: using the values from .env.local")}</span>}
               {browserTracker?.error && <span className="hint bad">{browserTracker.error}</span>}
             </div>
             <p className="note hint-note">
-              key อยู่ในแท็บนี้เท่านั้น ไม่ถูกบันทึก ปิดแท็บแล้วหายไป
+              {tr("key อยู่ในแท็บนี้เท่านั้น ไม่ถูกบันทึก ปิดแท็บแล้วหายไป", "The keys stay in this tab only. They are not saved, and closing the tab removes them.")}
               {name === "thailandPost" && (
                 <>
                   {" "}
-                  ยังไม่มี token?{" "}
+                  {tr("ยังไม่มี token?", "No token yet?")}{" "}
                   <a href="https://track.thailandpost.co.th/developerGuide" target="_blank" rel="noreferrer">
-                    สมัครฟรีที่ไปรษณีย์ไทย
+                    {tr("สมัครฟรีที่ไปรษณีย์ไทย", "Get one free from Thailand Post")}
                   </a>
                 </>
               )}
             </p>
             {ready ? (
-              <DeliveryStatus key={name} className="fill" track={track} />
+              <DeliveryStatus key={name} className="fill" locale={tr("th", "en")} track={track} />
             ) : (
-              <p className="tester-empty">ใส่ key ที่ไม่ได้เขียนว่า (ไม่บังคับ) ให้ครบ แล้วช่องกรอกเลขพัสดุจะขึ้นตรงนี้</p>
+              <p className="tester-empty">{tr("ใส่ key ที่ไม่ได้เขียนว่า (ไม่บังคับ) ให้ครบ แล้วช่องกรอกเลขพัสดุจะขึ้นตรงนี้", "Fill in every key that is not marked (optional), and the tracking number field appears here")}</p>
             )}
             <Raw
               result={result}

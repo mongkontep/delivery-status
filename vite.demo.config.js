@@ -11,5 +11,8 @@ export default defineConfig({
   build: {
     outDir: "../demo-dist",
     emptyOutDir: true,
+    rolldownOptions: {
+      input: ["demo/index.html", "demo/en/index.html"],
+    },
   },
 });
